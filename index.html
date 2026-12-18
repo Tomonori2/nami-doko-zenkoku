@@ -144,6 +144,13 @@ footer a{color:var(--sea)}
 
   <div id="status" class="card small">上のボタンからエリアを選んでください。</div>
   <button class="btn" id="goSend" hidden style="width:100%;margin:0 0 12px;padding:13px;font-size:17px">📷 いまの海の写真・動画を送る</button>
+  <!-- ホーム画面に置く方法（v1.0.18）。ホーム画面から開いているときと「置きました」を押したあとは出さない -->
+  <details class="card" id="homeCard" hidden>
+    <summary style="cursor:pointer;font-size:16px;font-weight:800">📲 ホーム画面に置く（次からワンタップで開けます）</summary>
+    <p class="small" style="margin:8px 0">お金も登録もいりません。アプリストアからのダウンロードではなく、このページをホーム画面に置くだけです。</p>
+    <div id="homeSteps"></div>
+    <button type="button" class="btn ghost" id="homeDone" style="width:100%;margin-top:10px">置きました（この案内を閉じる）</button>
+  </details>
   <div id="warn"></div>
   <div id="summary"></div>
   <div id="best"></div>
@@ -242,7 +249,7 @@ footer a{color:var(--sea)}
 </footer>
 
 <script>
-const VERSION = 'v1.0.17';
+const VERSION = 'v1.0.18';
 
 // ───── ポイントの特徴データ（ここを直すと判定が変わる） ─────
 // area   : どのエリアか（下の AREAS の id）
@@ -1018,6 +1025,20 @@ document.addEventListener('visibilitychange', () => {
   if (newDay) { shownDay = todayJst(); state.day = 0; state.dayPicked = false; $('dDate').value = todayJst(); }
   if (newDay || stale) fetchData(false); else render();
 });
+// ホーム画面に置く方法。スマホの種類に合う手順を先に出す（v1.0.18）
+function initHome(){
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (home || load('nz-homed', false)) return;
+  const pre = '<li><b>YouTube・X・LINEから開いた方</b>は、まず右上の「︙」や共有ボタンから<b>「ブラウザで開く」</b>（Chrome／Safari）を選んでください。アプリの中の画面からは置けません。</li>';
+  const andr = `<h3 style="font-size:14px;margin:8px 0 2px">Android（Chrome）</h3><ol style="margin:0;padding-left:1.4em;font-size:14px">${pre}<li>右上の <b>︙</b> を押す</li><li><b>「ホーム画面に追加」</b>を押す</li><li>「インストール」と「ショートカットを作成」が出たら、<b>「ショートカットを作成」</b>を選ぶ</li><li><b>「追加」</b>を押す</li></ol>`;
+  const iph = `<h3 style="font-size:14px;margin:8px 0 2px">iPhone（Safari）</h3><ol style="margin:0;padding-left:1.4em;font-size:14px">${pre}<li>画面の下（または上）の<b>共有ボタン</b>（四角から↑が出ている形）を押す</li><li>下へずらして<b>「ホーム画面に追加」</b>を押す</li><li>右上の<b>「追加」</b>を押す</li></ol>`;
+  $('homeSteps').innerHTML = ios ? iph + '<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Androidの方法</summary>' + andr + '</details>' : andr + '<details style="margin-top:8px"><summary class="small" style="cursor:pointer">iPhoneの方法</summary>' + iph + '</details>';
+  $('homeCard').hidden = false;
+  $('homeDone').onclick = () => { save('nz-homed', true); $('homeCard').hidden = true; };
+}
+initHome();
+
 // 設定の箱：はじめて開いた人（まだエリアもレベルも選んでいない）にだけ開いて見せる
 try { $('setBox').open = localStorage.getItem('nz-level') == null && localStorage.getItem('nz-area') == null; } catch (e) {}
 
