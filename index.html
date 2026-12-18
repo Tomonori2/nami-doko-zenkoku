@@ -249,7 +249,7 @@ footer a{color:var(--sea)}
 </footer>
 
 <script>
-const VERSION = 'v1.0.18';
+const VERSION = 'v1.0.19';
 
 // ───── ポイントの特徴データ（ここを直すと判定が変わる） ─────
 // area   : どのエリアか（下の AREAS の id）
@@ -1035,6 +1035,9 @@ function initHome(){
   const iph = `<h3 style="font-size:14px;margin:8px 0 2px">iPhone（Safari）</h3><ol style="margin:0;padding-left:1.4em;font-size:14px">${pre}<li>画面の下（または上）の<b>共有ボタン</b>（四角から↑が出ている形）を押す</li><li>下へずらして<b>「ホーム画面に追加」</b>を押す</li><li>右上の<b>「追加」</b>を押す</li></ol>`;
   $('homeSteps').innerHTML = ios ? iph + '<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Androidの方法</summary>' + andr + '</details>' : andr + '<details style="margin-top:8px"><summary class="small" style="cursor:pointer">iPhoneの方法</summary>' + iph + '</details>';
   $('homeCard').hidden = false;
+  // 動画やSNSのリンク（?from=youtube など）から来た人には、案内を最初から開いて見せる（v1.0.19）
+  const from = new URLSearchParams(location.search).get('from') || '';
+  if (/^(youtube|x|insta|story|note|tiktok)/i.test(from)) $('homeCard').open = true;
   $('homeDone').onclick = () => { save('nz-homed', true); $('homeCard').hidden = true; };
 }
 initHome();
