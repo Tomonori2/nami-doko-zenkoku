@@ -249,7 +249,7 @@ footer a{color:var(--sea)}
 </footer>
 
 <script>
-const VERSION = 'v1.0.20';
+const VERSION = 'v1.0.21';
 
 // ───── ポイントの特徴データ（ここを直すと判定が変わる） ─────
 // area   : どのエリアか（下の AREAS の id）
@@ -473,16 +473,21 @@ const markHtml = m => m < 0 ? '<span class="m-d">危</span>' : `<span class="m-$
 const PHOTO_URL = 'https://script.google.com/macros/s/AKfycbzxTW8sdrd7nt_eb6GqV5wxoYOXBGtOUsljxAneMUfJBeNcLOoEuWC-SavnpPo2u8NE/exec';   // gas/はじめかた.md の手順で作ったアドレス。空にすると送るボタンが消える
 const SIZES = ['フラット', 'スネ', 'ヒザ', 'モモ', 'コシ', 'ハラ', 'ムネ', 'カタ', 'アタマ', 'アタマ以上'];
 let PHOTOS = [];
-async function fetchPhotos(){
+let photosAt = 0;   // 最後に一覧を取りに行った時刻
+async function fetchPhotos(retry = true){
   $('sendCard').hidden = $('goSend').hidden = !PHOTO_URL;
   if (!PHOTO_URL) return;
+  photosAt = Date.now();
   try {
     const j = await fetch(PHOTO_URL).then(r => r.json());
-    if (j.ok) PHOTOS = j.list.filter(p => SPOTS.some(s => s.id === p.spot) && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && /^[A-Za-z0-9_-]+$/.test(p.img || ''))
+    if (!j.ok) throw new Error('photos');
+    const list = j.list.filter(p => SPOTS.some(s => s.id === p.spot) && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && /^[A-Za-z0-9_-]+$/.test(p.img || ''))
       .map(p => ({ ...p, vid: /^[A-Za-z0-9_-]+$/.test(p.vid || '') ? p.vid : '' }))
       .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    if (JSON.stringify(list) === JSON.stringify(PHOTOS)) return;   // 変わっていなければ描き直さない
+    PHOTOS = list;
     render();
-  } catch (e) {}
+  } catch (e) { if (retry) setTimeout(() => fetchPhotos(false), 5000); }   // 失敗したら5秒後に1回だけやり直す
 }
 // 写真は送る前にスマホの中で小さくする（横1280pxまで）。作り直すので位置情報も消える
 function shrink(file){
@@ -606,6 +611,14 @@ function photoHtml(p, withSpot){
     <figcaption><strong>${+m}/${+d} ${esc(p.time || '')}</strong>${withSpot && sp ? '　' + esc(sp.name) : ''}${SIZES[p.size] ? '　実際：' + esc(SIZES[p.size]) : ''}${MARKS[p.cond] ? '　' + esc(MARKS[p.cond]) : ''}${p.memo ? '<br>' + esc(p.memo) : ''}</figcaption></figure>`;
 }
 
+// 現地の写真・動画。エリアを選んでいなくても、予報が取れなくても出す。選んだエリアのものを先に、ほかのエリアはその後ろ（v1.0.21）
+let photosHtml = '';
+function renderPhotos(){
+  const ids = spotsNow().map(s => s.id), l = [...photosOf(ids), ...PHOTOS.filter(p => !ids.includes(p.spot))].slice(0, 6);
+  const html = l.length ? `<div class="card"><h2>📷 現地の写真・動画</h2><p class="small" style="margin:0">みんなが送ってくれた写真・動画です。今の様子ではありません。</p>${l.map(p => photoHtml(p, true)).join('')}</div>` : '';
+  if (html !== photosHtml) $('photos').innerHTML = photosHtml = html;   // 同じなら触らない＝再生中の動画を止めない
+}
+
 // 予報の確かさ：モデルどうしの差が小さいほど高い
 function conf(sp, idx){
   const W = DATA[sp.area].wx[sp.w].hourly, j = judge(sp, hourData(sp, idx), state.level);
@@ -644,8 +657,9 @@ function render(){
   $('setSum').textContent = `⚙ レベル：${['初心者', '中級', '上級'][state.level]}・好み：${{'-1': '小さめ', 0: 'ふつう', 1: '大きめ'}[PREF]}（押して変える）`;
   renderLog();
   renderDiary();
+  renderPhotos();
   if (!ready()) {
-    ['warn', 'summary', 'best', 'spots', 'photos', 'sea'].forEach(id => $(id).innerHTML = '');
+    ['warn', 'summary', 'best', 'spots', 'sea'].forEach(id => $(id).innerHTML = '');
     if (!state.area) $('status').textContent = '上のボタンからエリアを選んでください。';
     else if (!spotsNow().length) $('status').textContent = 'ポイントの ☆ を押すと、ここにまとまります。まずエリアを選んで、よく行くポイントの ☆ を押してください。';
     return;
@@ -716,9 +730,6 @@ function render(){
       ${d === 0 ? `<h3>実際はどうだった？（答え合わせ）</h3><div class="ans">${[3, 2, 1, 0].map(m => `<button data-ans="${m}" data-spot="${sp.id}" class="${lg && lg.actual === m ? 'on' : ''}">${MARKS[m]}</button>`).join('')}</div><p class="small" style="margin:4px 0 0">行った日に押すと、予想の当たり具合がたまっていきます。</p>` : ''}
       </div></details>`;
   }).join('');
-
-  const recent = photosOf(list.map(s => s.id)).slice(0, 6);
-  $('photos').innerHTML = recent.length ? `<div class="card"><h2>📷 現地の写真（新しい順）</h2><p class="small" style="margin:0">みんなが送ってくれた写真です。今の様子ではありません。</p>${recent.map(p => photoHtml(p, true)).join('')}</div>` : '';
 
   renderSea(d, as);
 }
@@ -887,7 +898,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.pref != null) { PREF = +b.dataset.pref; save('nz-pref', PREF); render(); }
   else if (b.dataset.diarydel) { save('nz-diary', load('nz-diary', []).filter(x => x.id !== +b.dataset.diarydel)); renderDiary(); }
   else if (b.id === 'clearDiary') { if (confirm('波日記の記録をぜんぶ消します。よろしいですか？')) { save('nz-diary', []); renderDiary(); } }
-  else if (b.id === 'reload') { fetchData(true); }
+  else if (b.id === 'reload') { fetchData(true); fetchPhotos(); }
   else if (b.dataset.play) { b.closest('.media').innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(b.dataset.play)}/preview" allow="autoplay; fullscreen" allowfullscreen title="動画"></iframe>`; }
   else if (b.id === 'goSend') { const c = $('sendCard'); c.open = true; c.scrollIntoView({ behavior: 'smooth' }); }
 });
@@ -1022,6 +1033,7 @@ $('countOff').onchange = () => { const st = load('nz-count', {}); st.off = $('co
 // ホーム画面のアプリは開きっぱなしのことが多い。戻ってきたとき、日付が変わったか30分たっていたら取り直す（v1.0.17）
 let shownDay = todayJst();
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - photosAt > 60 * 1000) fetchPhotos();   // あとから公開になった写真・動画も出す（v1.0.21）
   if (document.visibilityState !== 'visible' || !areasNow().length) return;
   const newDay = todayJst() !== shownDay, stale = areasNow().some(a => !DATA[a.id] || Date.now() - DATA[a.id].t > 30 * 60 * 1000);
   if (newDay) { shownDay = todayJst(); state.day = 0; state.dayPicked = false; $('dDate').value = todayJst(); }
