@@ -138,9 +138,25 @@ function syncSharing_(rows, idCols) {
   } finally { lock.releaseLock(); }
 }
 
+// アプリで再生する動画を1本返す（?vid=動画ID）。一覧に出ている「公開」・最近14日分の動画だけ。
+// ドライブの再生画面がスマホで真っ黒になることがあったので足した（2026-12-23）
+function video_(sh, id) {
+  const since = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const rows = !sh || sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getDisplayValues();
+  const ok = /^[A-Za-z0-9_\-]+$/.test(id) && rows.some(function (r) {
+    return r[COL['動画ID']] === id && r[COL['公開']] === '公開' && r[COL['日']].replace(/^'/, '') >= since;
+  });
+  if (!ok) return json_({ ok: false, err: 'video' });
+  try {
+    const b = DriveApp.getFileById(id).getBlob();
+    return json_({ ok: true, mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) });
+  } catch (e) { return json_({ ok: false, err: 'video' }); }
+}
+
 // アプリに、最近14日分の「公開」の行だけを返す（「保留」「非公開」は写真・動画もひとことも出ない）
-function doGet() {
+function doGet(e) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET);
+  if (e && e.parameter && e.parameter.vid) return video_(sh, String(e.parameter.vid));
   if (!sh || sh.getLastRow() < 2) return json_({ ok: true, list: [] });
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getDisplayValues()
     .map(function (r) { r[COL['日']] = r[COL['日']].replace(/^'/, ''); r[COL['時刻']] = r[COL['時刻']].replace(/^'/, ''); return r; });

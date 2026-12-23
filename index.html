@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- CSP＝このページが話してよい相手の名簿（2026-11-21 安全点検で追加）。通信先を足すときは connect-src にも足す -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://drive.google.com https://*.googleusercontent.com; media-src 'self' blob:; frame-src https://drive.google.com; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://www.jma.go.jp https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://drive.google.com https://*.googleusercontent.com; media-src 'self' blob:; frame-src 'none'; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://historical-forecast-api.open-meteo.com https://www.jma.go.jp https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全国波情報｜無料のサーフィン波予想（茨城・千葉・湘南・静岡・伊良湖・宮崎）</title>
 <meta name="description" content="全国24のサーフポイントの波を、風とうねりから◎○△×で予想する無料アプリ。初心者・中級・上級のレベル別に、今日・明日・あさっての良い時間がわかります。大洗・一宮・鴨川・鵠沼・御前崎・伊良湖・木崎浜など。登録なし。">
@@ -98,7 +98,7 @@ main{max-width:560px;margin:0 auto;padding:12px 12px 40px}
 .ph img{width:100%;height:auto;display:block;border-radius:12px;background:#dfeaf0}
 .ph figcaption{font-size:14px;margin-top:4px}
 .ph .media{position:relative}
-.ph iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.ph video{display:block;width:100%;max-height:80vh;border-radius:12px;background:#000}
 .ph .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:0;border-radius:30px;padding:10px 18px;background:rgba(0,0,0,.65);color:#fff;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
 #vidPrev{display:block;width:100%;max-height:260px;margin-top:8px;border-radius:12px;background:#000}
 .form input[type=range]{width:100%;margin-top:6px}
@@ -249,7 +249,7 @@ footer a{color:var(--sea)}
 </footer>
 
 <script>
-const VERSION = 'v1.0.21';
+const VERSION = 'v1.0.22';
 
 // ───── ポイントの特徴データ（ここを直すと判定が変わる） ─────
 // area   : どのエリアか（下の AREAS の id）
@@ -603,12 +603,34 @@ function initForm(){
   });
 }
 // 写真・動画は撮った日時を必ず見せる＝今の様子と誤解させない。撮影者は出さない
-// 動画は1コマ目の写真に「▶ 再生」を重ね、押したときだけ再生画面（Googleドライブ）を読みこむ＝ふだんは軽い
+// 動画は1コマ目の写真に「▶ 再生」を重ね、押したときだけ動画を読みこむ＝ふだんは軽い
 const photosOf = ids => PHOTOS.filter(p => ids.includes(p.spot));
 function photoHtml(p, withSpot){
   const sp = SPOTS.find(s => s.id === p.spot), [, m, d] = p.date.split('-');
   return `<figure class="ph"><div class="media"><img loading="lazy" src="https://drive.google.com/thumbnail?id=${esc(p.img)}&sz=w1280" alt="${esc((sp ? sp.name : '') + ' ' + p.date + (p.vid ? ' の動画' : ' の写真'))}">${p.vid ? `<button class="play" data-play="${esc(p.vid)}">▶ 動画を再生</button>` : ''}</div>
     <figcaption><strong>${+m}/${+d} ${esc(p.time || '')}</strong>${withSpot && sp ? '　' + esc(sp.name) : ''}${SIZES[p.size] ? '　実際：' + esc(SIZES[p.size]) : ''}${MARKS[p.cond] ? '　' + esc(MARKS[p.cond]) : ''}${p.memo ? '<br>' + esc(p.memo) : ''}</figcaption></figure>`;
+}
+
+// 動画の再生。Googleドライブの再生画面はスマホで真っ黒になることがあった（12/23）ので、受け口（gas/ の doGet）から動画をもらい、スマホの再生機能で流す（v1.0.22）
+// だめなときは、Googleドライブで開くリンクを出す
+const vidUrls = {};
+async function playVideo(b){
+  const id = b.dataset.play, box = b.closest('.media');
+  b.disabled = true; b.textContent = '読みこみ中…';
+  const fail = () => { box.innerHTML = `<p style="margin:0;padding:16px 0">ここでは再生できませんでした。<br><a href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener">Googleドライブで動画を開く</a></p>`; };
+  try {
+    if (!vidUrls[id]) {
+      const j = await fetch(PHOTO_URL + '?vid=' + encodeURIComponent(id)).then(r => r.json());
+      if (!j.ok || !j.data || !/^video\/(mp4|webm)$/.test(j.mime)) throw new Error('video');   // 受け口が古いときは data が無い
+      const blob = new Blob([Uint8Array.from(atob(j.data), c => c.charCodeAt(0))], { type: j.mime });
+      vidUrls[id] = URL.createObjectURL(blob);
+    }
+    const v = document.createElement('video');
+    v.controls = v.muted = v.playsInline = true;   // 音は入っていない。muted でないと自動で始まらないスマホがある
+    v.onerror = fail; v.src = vidUrls[id];
+    box.replaceChildren(v);
+    v.play().catch(() => {});   // 自動で始まらなくても、再生ボタンは出ている
+  } catch (e) { fail(); }
 }
 
 // 現地の写真・動画。エリアを選んでいなくても、予報が取れなくても出す。選んだエリアのものを先に、ほかのエリアはその後ろ（v1.0.21）
@@ -899,7 +921,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.diarydel) { save('nz-diary', load('nz-diary', []).filter(x => x.id !== +b.dataset.diarydel)); renderDiary(); }
   else if (b.id === 'clearDiary') { if (confirm('波日記の記録をぜんぶ消します。よろしいですか？')) { save('nz-diary', []); renderDiary(); } }
   else if (b.id === 'reload') { fetchData(true); fetchPhotos(); }
-  else if (b.dataset.play) { b.closest('.media').innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(b.dataset.play)}/preview" allow="autoplay; fullscreen" allowfullscreen title="動画"></iframe>`; }
+  else if (b.dataset.play) { playVideo(b); }
   else if (b.id === 'goSend') { const c = $('sendCard'); c.open = true; c.scrollIntoView({ behavior: 'smooth' }); }
 });
 
