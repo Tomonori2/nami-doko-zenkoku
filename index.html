@@ -100,6 +100,11 @@ main{max-width:560px;margin:0 auto;padding:12px 12px 40px}
 .ph .media{position:relative}
 .ph video{display:block;width:100%;max-height:80vh;border-radius:12px;background:#000}
 .ph .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:0;border-radius:30px;padding:10px 18px;background:rgba(0,0,0,.65);color:#fff;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
+#fPrev{display:block;max-width:100%;max-height:220px;margin-top:8px;border-radius:12px}
+.form .pick{font-size:16px}
+.form .pick input[type=file]{border-color:var(--sea);padding:14px 10px}
+#fMore{margin-top:12px}
+#fMore>summary{cursor:pointer;font-size:14px;color:var(--sub)}
 #vidPrev{display:block;width:100%;max-height:260px;margin-top:8px;border-radius:12px;background:#000}
 .form input[type=range]{width:100%;margin-top:6px}
 .cam{display:inline-block;margin:0 6px 6px 0;padding:8px 12px;border:2px solid var(--sea);border-radius:12px;color:var(--sea);font-weight:700;font-size:14px;text-decoration:none;background:#fff}
@@ -179,25 +184,30 @@ footer a{color:var(--sea)}
 
   <details class="card" id="sendCard" hidden>
     <summary style="cursor:pointer;font-size:17px;font-weight:800">📷 いまの海の写真・動画を送る</summary>
-    <form id="sendForm" class="form">
-      <p style="margin:8px 0;font-weight:700">🏖️ サーフィンをしない方も大歓迎です。旅行・散歩・釣りで海に行ったときの写真もうれしいです。サイズや乗りやすさが分からなければ「分からない」のままでOK。写真だけで十分です。</p>
-      <p class="small" style="margin:8px 0">送った写真・動画は、管理人が確認してから載せます（ひとことも同じ）。送った人の名前は出ません。顔や車のナンバーがはっきり写ったものは送らないでください。位置情報は、送る前にこのスマホの中で消します。</p>
-      <label>ポイント<select id="fSpot" required></select></label>
-      <label>撮った時刻<input type="time" id="fTime" required></label>
-      <label>波の大きさ（サーフィンの言い方。分からなければそのままでOK）<select id="fSize" required></select></label>
-      <label>乗りやすさ（分からなければそのままでOK）<select id="fCond" required>
-        <option value="-1" selected>分からない</option><option value="3">◎ とても良い</option><option value="2">○ 良い</option><option value="1">△ いまひとつ</option><option value="0">× 乗れない</option></select></label>
-      <label>ひとこと（なくてもOK）<input type="text" id="fMemo" maxlength="60" placeholder="例：東風で面ザワつき、人は少なめ"></label>
-      <label>写真か動画（動画は15秒まで）<input type="file" id="fPhoto" accept="image/*,video/*" required></label>
+    <!-- 送る画面（v1.0.23）：写真とポイントだけで送れる形。時刻は自動、サイズ・乗りやすさ・ひとことは「くわしく」の中（なくてもOK） -->
+    <form id="sendForm" class="form" novalidate>
+      <p style="margin:8px 0;font-weight:700">写真とポイントをえらんで「送る」だけ。サーフィンをしない方の、旅行や散歩で撮った海の写真も大歓迎です。</p>
+      <label class="pick">① 写真か動画をえらぶ（動画は15秒まで）<input type="file" id="fPhoto" accept="image/*,video/*"></label>
+      <img id="fPrev" hidden alt="えらんだ写真">
       <p id="fWhen" class="small" style="margin:4px 0 0;color:#8a1c17;font-weight:700"></p>
       <div id="vidBox" hidden>
         <video id="vidPrev" muted playsinline></video>
         <label>送る15秒の始まり：<span id="vidPos">0秒</span><input type="range" id="vidStart" min="0" max="0" step="0.5" value="0"></label>
         <p class="small" style="margin:4px 0 0">送る前に、このスマホの中で動画を小さく作り直します（15秒ほどかかります）。そのあいだ画面を開いたままにしてください。作り直すときに位置情報と音は消えます。</p>
       </div>
-      <label class="chk"><input type="checkbox" id="fOk"> 写真・動画は、写っている人の了解があり、公開してよいものです</label>
+      <label>② ポイント<select id="fSpot"></select></label>
+      <details id="fMore">
+        <summary id="fMoreSum">くわしく書く（なくてもOK）</summary>
+        <label>撮った時刻（写真から自動で入ります）<input type="time" id="fTime"></label>
+        <label>波の大きさ（サーフィンの言い方）<select id="fSize"></select></label>
+        <label>乗りやすさ<select id="fCond">
+          <option value="-1" selected>分からない</option><option value="3">◎ とても良い</option><option value="2">○ 良い</option><option value="1">△ いまひとつ</option><option value="0">× 乗れない</option></select></label>
+        <label>ひとこと<input type="text" id="fMemo" maxlength="60" placeholder="例：東風で面ザワつき、人は少なめ"></label>
+      </details>
+      <label class="chk"><input type="checkbox" id="fOk"> 写っている人の了解があり、公開してよい写真・動画です</label>
       <button class="btn" type="submit" id="fSend">送る</button>
       <p id="fMsg" style="margin:8px 0 0;font-weight:700"></p>
+      <p class="small" style="margin:8px 0 0">送った写真・動画は、管理人が確認してから載せます（ひとことも同じ）。送った人の名前は出ません。顔や車のナンバーがはっきり写ったものは送らないでください。位置情報は、送る前にこのスマホの中で消します。</p>
     </form>
   </details>
 
@@ -249,7 +259,7 @@ footer a{color:var(--sea)}
 </footer>
 
 <script>
-const VERSION = 'v1.0.22';
+const VERSION = 'v1.0.23';
 
 // ───── ポイントの特徴データ（ここを直すと判定が変わる） ─────
 // area   : どのエリアか（下の AREAS の id）
@@ -548,11 +558,16 @@ function initVideoPick(){
     const f = $('fPhoto').files[0];
     // 写真の時刻（ファイルの日時）が今日なら「撮った時刻」に入れる。前の日のものなら知らせる（v1.0.17）
     $('fWhen').textContent = '';
+    // えらんだ写真を小さく見せる（まちがいに気づけるように）。動画は下の見本で見せる（v1.0.23）
+    const pv = $('fPrev');
+    if (pv.src) URL.revokeObjectURL(pv.src);
+    if (f && f.type.startsWith('image/')) { pv.src = URL.createObjectURL(f); pv.hidden = false; } else { pv.hidden = true; pv.removeAttribute('src'); }
     if (f && f.lastModified) {
       const t = new Date(f.lastModified), j = new Date(f.lastModified + 9 * 3600e3).toISOString();
       if (j.slice(0, 10) === todayJst()) $('fTime').value = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
       else if (f.lastModified < Date.now()) $('fWhen').textContent = `⚠ この写真・動画は ${+j.slice(5, 7)}/${+j.slice(8, 10)} のもののようです。ここには「今日」撮ったものを送ってください。`;
     }
+    moreSum();
     if (v.src) URL.revokeObjectURL(v.src);
     if (!f || !f.type.startsWith('video/')) { $('vidBox').hidden = true; v.removeAttribute('src'); return; }
     $('vidStart').value = 0; $('vidStart').max = 0; $('vidPos').textContent = '0秒';
@@ -564,19 +579,34 @@ function initVideoPick(){
   });
   $('vidStart').addEventListener('input', () => { const t = +$('vidStart').value; $('vidPos').textContent = t + '秒'; v.currentTime = t; });
 }
+// 「くわしく」の見出しに、自動で入った時刻を出す（開かなくても分かるように）
+function moreSum(){ $('fMoreSum').textContent = `撮った時刻 ${$('fTime').value || '—'}・くわしく書く（なくてもOK）`; }
+// ポイントは、①リンクの ?spot= ②前に送ったポイント ③お気に入りが1つだけならそれ、の順で先に選んでおく。
+// どれも無ければ「えらんでください」のまま（まちがったポイントで届かないように、勝手に1番目を選ばない）（v1.0.23）
+function pickSpot(){
+  const ok = id => SPOTS.some(s => s.id === id), q = new URLSearchParams(location.search).get('spot') || '', f = load('nz-fav', []).filter(ok);
+  const id = ok(q) ? q : ok(load('nz-send-spot', '')) ? load('nz-send-spot', '') : f.length === 1 ? f[0] : '';
+  $('fSpot').value = id;
+}
 function initForm(){
   initVideoPick();
-  $('fSpot').innerHTML = AREAS.map(a => `<optgroup label="${esc(a.tag)}">${SPOTS.filter(s => s.area === a.id).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
+  $('fSpot').innerHTML = '<option value="">えらんでください</option>' + AREAS.map(a => `<optgroup label="${esc(a.tag)}">${SPOTS.filter(s => s.area === a.id).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
   // サーフィンをしない人も送れるように「分からない」(-1)を最初に。受け口は -1 を空欄として記録する
   $('fSize').innerHTML = '<option value="-1" selected>分からない</option>' + SIZES.map((s, i) => `<option value="${i}">${esc(s)}</option>`).join('');
-  const setNow = () => { const n = new Date(); $('fTime').value = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
+  const setNow = () => { const n = new Date(); $('fTime').value = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); moreSum(); };
   setNow();
+  pickSpot();
+  $('fTime').addEventListener('input', moreSum);
   $('sendCard').addEventListener('toggle', () => { if ($('sendCard').open && !$('fPhoto').files.length) setNow(); });   // 開きっぱなしのアプリでも時刻が古くならないように
+  // ショートやインスタのリンクに ?send=1 を付けると、送る画面を一番上に出して開く（例 ?from=insta&send=1&spot=kugenuma）（v1.0.23）
+  if (new URLSearchParams(location.search).get('send')) { const c = $('sendCard'); $('goSend').after(c); c.open = true; }
   $('sendForm').addEventListener('submit', async e => {
     e.preventDefault();
     const msg = $('fMsg'), btn = $('fSend'), file = $('fPhoto').files[0];
-    if (!file) { msg.textContent = '写真か動画を選んでください。'; return; }
+    if (!file) { msg.textContent = '① 写真か動画をえらんでください。'; return; }
+    if (!$('fSpot').value) { msg.textContent = '② ポイントをえらんでください。'; $('fSpot').focus(); return; }
     if (!$('fOk').checked) { msg.textContent = '了解のチェックを入れてください。'; return; }
+    if (!/^\d{2}:\d{2}$/.test($('fTime').value)) setNow();   // 時刻を消してしまったときは今の時刻で送る
     btn.disabled = true;
     try {
       const sp = SPOTS.find(s => s.id === $('fSpot').value), time = $('fTime').value;
@@ -594,6 +624,7 @@ function initForm(){
       if (!res.ok) throw new Error(res.err);
       msg.textContent = '送りました。確認してから載せます。ありがとう！';
       msg.insertAdjacentHTML('beforeend', '<img class="stamp-msg" src="st-arigato.png" alt="">');
+      save('nz-send-spot', sp.id);   // 次に送るときは、同じポイントを先に選んでおく
       $('fMemo').value = ''; $('fPhoto').value = ''; $('fOk').checked = false; $('fPhoto').dispatchEvent(new Event('change'));
     } catch (err) {
       msg.textContent = { limit: '今日の受付がいっぱいです。', vlimit: '今日の動画の受付がいっぱいです。写真なら送れます。', busy: '混み合っています。少しおいてもう一度送ってください。',
@@ -1073,7 +1104,7 @@ function initHome(){
   $('homeCard').hidden = false;
   // 動画やSNSのリンク（?from=youtube など）から来た人には、案内を最初から開いて見せる（v1.0.19）
   const from = new URLSearchParams(location.search).get('from') || '';
-  if (/^(youtube|x|insta|story|note|tiktok)/i.test(from)) $('homeCard').open = true;
+  if (/^(youtube|x|insta|story|note|tiktok)/i.test(from) && !new URLSearchParams(location.search).get('send')) $('homeCard').open = true;   // 送るリンクから来た人には、送る画面を先に見せる（v1.0.23）
   $('homeDone').onclick = () => { save('nz-homed', true); $('homeCard').hidden = true; };
 }
 initHome();
